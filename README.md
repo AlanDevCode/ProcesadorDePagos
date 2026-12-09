@@ -89,13 +89,36 @@ Los dos directorios se crean solos en la primera ejecución.
 | Notificación simulada (no envía correos) | `output/notificaciones/notificacion-procesamiento-<id>.txt` |
 | Consultas SQL | `sql/consultas.sql`. Para conectarse desde DBeaver, ver `GUIA_EJECUCION.md`, sección 12 |
 
+## Decisiones tomadas
+
+- **Aplicación batch de consola, no API.** El problema es procesar un archivo y terminar. El resultado se comunica con un código de salida que cualquier planificador puede interpretar.
+- **Validación por fila, sin detener el archivo.** Una fila inválida se rechaza con **todos** sus errores juntos y el procesamiento sigue con las demás. Un archivo ilegible o con encabezado incorrecto, en cambio, se rechaza completo sin tocar la base.
+- **Persistencia atómica por archivo.** El procesamiento, los pagos válidos y los errores se guardan en **una sola transacción** (`@Transactional`). Si falla la base, se revierte todo y no quedan cargas a medias.
+- **Notificación después del commit, fuera de la transacción.** Si falla el envío, los datos válidos no se revierten; se informa con un código de salida propio (6).
+- **Tres tablas en lugar de una.** `procesamientos` registra cada ejecución, `pagos` guarda los válidos y `errores_procesamiento` los motivos de rechazo. Cada dato queda trazable a su archivo y su línea, y los rechazos también quedan guardados.
+- **Montos con `BigDecimal` y `DECIMAL(15,2)`.** Sin punto flotante y sin redondeos silenciosos. Además, la base tiene un `CHECK (monto > 0)` como segunda defensa.
+- **JdbcTemplate en lugar de JPA.** Son tres tablas e inserts simples: SQL explícito y parametrizado, sin agregar un ORM.
+- **H2 embebida en archivo.** Persistente y sin servidor que instalar. Las tablas se crean solas al arrancar.
+- **Notificación simulada detrás de una interfaz.** `NotificadorMock` escribe el email en un archivo, como permite la consigna. `NotificadorSmtp` envía por SMTP real y se activa por configuración (no está probado contra un servidor real).
+
+## Supuestos
+
+- **Fecha:** `4/10/2026` es ambiguo (10 de abril o 4 de octubre). Se asume **mes/día/año**, por la secuencia de fechas del archivo de ejemplo. Es configurable sin recompilar (`--procesador.formato-fecha=d/M/uuuu`).
+- **Monto:** obligatorio, mayor que cero, punto decimal, sin separador de miles y con 2 decimales como máximo. Se asume una única moneda, porque el archivo no la informa.
+- **Documento del cliente:** obligatorio. No se valida su formato porque podría ser cédula, RUT o pasaporte.
+- **Medio de pago:** obligatorio, sin una lista cerrada de valores, porque la consigna no la define.
+- **Observaciones:** opcionales.
+- **Archivo:** UTF-8, separado por comas, con el encabezado exacto de la consigna.
+
+## Qué mejoraría para producción
+
+1. **Idempotencia.** Hoy, procesar dos veces el mismo archivo duplica los pagos. Como primera barrera, un hash SHA-256 del archivo con restricción única. La solución de fondo es que el sistema de origen envíe un identificador de pago, controlado con `UNIQUE` en la base: así no se duplica ni se rechaza por error un pago legítimo repetido.
+2. **PostgreSQL con Flyway,** para tener concurrencia real, backups y cambios de esquema versionados. Los tests de integración correrían contra el mismo motor (Testcontainers).
+3. **Notificar también los procesamientos fallidos** (archivo inválido o error de base), con reintentos y SMTP real configurado.
+4. **Una API al lado del batch,** si otras áreas necesitan consultar o revisar los pagos procesados. El procesamiento seguiría siendo batch.
+5. **Archivos grandes y observabilidad:** lectura en streaming con inserción por bloques, y métricas y logs estructurados.
+
 ## Documentación
 
 - **[GUIA_EJECUCION.md](GUIA_EJECUCION.md):** instalación, ejecución paso a paso, códigos de salida, DBeaver y solución de problemas.
 - **[ARQUITECTURA_Y_BASE_DE_DATOS.md](ARQUITECTURA_Y_BASE_DE_DATOS.md):** arquitectura, flujo, tecnologías, transacciones y modelo de datos.
-
-## Limitaciones conocidas
-
-- **No es idempotente.** Procesar dos veces el mismo archivo duplica los pagos. Está documentado junto con las alternativas para resolverlo.
-- **El formato de fecha es un supuesto.** Por defecto se lee mes/día/año (`M/d/uuuu`) y es configurable.
-- **La notificación por defecto es simulada.** Existe una implementación SMTP que se activa por configuración, pero no está probada contra un servidor real.
