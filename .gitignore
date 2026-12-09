@@ -1,0 +1,13 @@
+# Compilación de Maven
+target/
+
+# Salidas del proceso (emails mock) y base H2 local
+output/
+*.mv.db
+*.trace.db
+*.lock.db
+
+# IDEs
+.idea/
+*.iml
+.vscode/

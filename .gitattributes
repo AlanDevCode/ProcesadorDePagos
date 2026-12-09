@@ -1,0 +1,4 @@
+# Los scripts del Maven Wrapper necesitan el fin de línea de su sistema operativo
+mvnw     text eol=lf
+mvnw.cmd text eol=crlf
+*.bat     text eol=crlf
