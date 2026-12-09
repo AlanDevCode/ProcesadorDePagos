@@ -112,7 +112,9 @@ Los dos directorios se crean solos en la primera ejecución.
 
 ## Qué mejoraría para producción
 
-1. **Idempotencia.** Hoy, procesar dos veces el mismo archivo duplica los pagos. Como primera barrera, un hash SHA-256 del archivo con restricción única. La solución de fondo es que el sistema de origen envíe un identificador de pago, controlado con `UNIQUE` en la base: así no se duplica ni se rechaza por error un pago legítimo repetido.
+1. **Idempotencia, por archivo y por registro.** Hoy, procesar dos veces el mismo archivo duplica los pagos. Lo resolvería en dos niveles:
+   - **Por archivo:** un hash SHA-256 del contenido, con restricción única. Es una primera barrera barata, pero solo detecta archivos idénticos: si el mismo pago llega en otro archivo, o el archivo cambia en un byte, no lo frena.
+   - **Por registro (la solución de fondo):** que el sistema de origen envíe un identificador de pago, controlado con `UNIQUE` en la base. Así cada pago se guarda una sola vez, venga en el archivo que venga, y el duplicado se informa como rechazo. No usaría una clave natural (documento + fecha + monto + medio), porque dos cuotas iguales el mismo día son pagos legítimos y se rechazarían por error. La restricción tiene que estar en la base y no solo en un `SELECT` previo, para que funcione también con procesos concurrentes.
 2. **PostgreSQL con Flyway,** para tener concurrencia real, backups y cambios de esquema versionados. Los tests de integración correrían contra el mismo motor (Testcontainers).
 3. **Notificar también los procesamientos fallidos** (archivo inválido o error de base), con reintentos y SMTP real configurado.
 4. **Una API al lado del batch,** si otras áreas necesitan consultar o revisar los pagos procesados. El procesamiento seguiría siendo batch.

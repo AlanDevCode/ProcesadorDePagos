@@ -319,7 +319,7 @@ La solución es **agregar cada tabla hija por separado**, con subconsultas o tab
 
 | Tema | Situación actual | Mejora posible |
 |---|---|---|
-| Idempotencia | Reprocesar duplica los pagos | Identificador de pago del sistema de origen con `UNIQUE`. Un hash del archivo solo cubre archivos idénticos |
+| Idempotencia | Reprocesar duplica los pagos | Por registro: identificador de pago del sistema de origen con `UNIQUE`. Por archivo: un hash SHA-256 sirve como primera barrera, pero solo cubre archivos idénticos |
 | Base de datos | H2 embebida | PostgreSQL con migraciones versionadas (Flyway) y tests con Testcontainers |
 | Notificación de fallos | Solo se notifican los procesamientos guardados | Notificar también los errores de archivo y de base, con reintentos |
 | Entrega garantizada de la notificación | Si el proceso se cae entre el commit y la notificación, esta se pierde | *Outbox Pattern* |
