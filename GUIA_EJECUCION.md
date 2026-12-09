@@ -48,6 +48,8 @@ Opcionalmente, verificá también `JAVA_HOME`:
 
 Si `java -version` muestra `1.8` u otra versión anterior, ver "Java no encontrado o versión incorrecta" en la sección 13.
 
+`mvnw.cmd` usa la variable `JAVA_HOME`. Si no está definida o apunta a una carpeta que no existe, ver la sección 13.1.
+
 ## 4. Maven Wrapper: no hace falta instalar Maven
 
 El proyecto trae el **Maven Wrapper**: `mvnw.cmd` para Windows, `mvnw` para Linux y macOS, y la carpeta `.mvn/`. La primera vez que se ejecuta descarga Maven 3.9.11 en la carpeta del usuario (`%USERPROFILE%\.m2`) y después lo reutiliza.
@@ -298,6 +300,7 @@ Por qué la URL de DBeaver es distinta de la de la aplicación:
 | Problema | Síntoma | Causa y solución |
 |---|---|---|
 | **Java no encontrado o versión incorrecta** | `'java' no se reconoce...`; `release version 21 not supported` al compilar; o `ejecutar.bat` termina con código 9 | No hay JDK 21, o hay un Java más viejo primero en el PATH. Instalá Temurin 21 (sección 2), abrí una terminal **nueva** y verificá con `java -version`. Para compilar, `JAVA_HOME` tiene que apuntar al JDK 21; si no, mové su carpeta `bin` al principio de la variable *Path* |
+| **`mvnw.cmd` no encuentra Java** | `The JAVA_HOME environment variable is not defined correctly, this environment variable is needed to run this program.` | `JAVA_HOME` no está definida o apunta a una carpeta que no existe (por ejemplo, una instalación anterior de Java). Ver la sección 13.1 |
 | **Error al compilar** | `BUILD FAILURE` | Si falla la descarga en la primera compilación, revisá la conexión a internet o el proxy. Si falla un test, el detalle está en `target\surefire-reports\<clase>.txt`. Si dice `release version 21`, es el problema anterior |
 | **No existe el JAR** | `ejecutar.bat` dice "No existe el archivo target\procesador-pagos-0.0.1.jar" | Se ejecutó `mvnw.cmd clean` sin `package`. Ejecutá `mvnw.cmd clean package` |
 | **Archivo CSV inexistente** | `[ERROR] No existe el archivo CSV` (lanzador) o `Error de archivo: El archivo no existe` (aplicación); código 3 | Revisá la ruta. Una ruta relativa se interpreta desde la carpeta actual de la terminal |
@@ -308,3 +311,39 @@ Por qué la URL de DBeaver es distinta de la de la aplicación:
 | **Error de persistencia** | `[3/4 Persistencia] Transacción revertida (ROLLBACK)` y `Error de persistencia: ...`; código 4 | Falló la base durante el guardado (disco lleno, archivo dañado, restricción violada). **No se guardó nada de ese archivo**, así que se puede reprocesar sin duplicar. Revisá la causa en el log |
 | **Tildes mal mostradas** | `Ã¡` en lugar de `á` | Es la codificación de la consola, no afecta los datos. Ejecutá `chcp 65001` o usá `ejecutar.bat` |
 | **Se creó otra base vacía** | Las consultas no muestran datos, o la tabla no existe | El procesador se ejecutó desde otra carpeta (la ruta de la base es relativa), o DBeaver apunta a otra ruta. Ejecutá desde la raíz del proyecto o con `ejecutar.bat`, y usá `IFEXISTS=TRUE` en DBeaver |
+
+### 13.1 Definir JAVA_HOME
+
+`mvnw.cmd` necesita que `JAVA_HOME` apunte a la carpeta del JDK 21: la que contiene `bin\java.exe`, no la carpeta `bin`.
+
+**Solución rápida, válida solo para la terminal abierta.** Estos comandos buscan automáticamente un Temurin 21 instalado en la ruta por defecto:
+
+PowerShell:
+```powershell
+$env:JAVA_HOME = (Get-ChildItem "C:\Program Files\Eclipse Adoptium\jdk-21*" | Select-Object -Last 1).FullName
+```
+
+CMD:
+```
+for /d %D in ("C:\Program Files\Eclipse Adoptium\jdk-21*") do set "JAVA_HOME=%D"
+```
+
+Para comprobarlo:
+
+| Terminal | Comando | Resultado esperado |
+|---|---|---|
+| PowerShell | `Test-Path "$env:JAVA_HOME\bin\java.exe"` | `True` |
+| CMD | `dir "%JAVA_HOME%\bin\java.exe"` | Muestra el archivo |
+
+Después de definirla, volvé a ejecutar `.\mvnw.cmd test` (PowerShell) o `mvnw.cmd test` (CMD).
+
+**Si el JDK está en otra carpeta** (otro proveedor u otra ruta de instalación), indicá la ruta a mano:
+
+| Terminal | Comando |
+|---|---|
+| PowerShell | `$env:JAVA_HOME = "C:\ruta\al\jdk-21"` |
+| CMD | `set "JAVA_HOME=C:\ruta\al\jdk-21"` |
+
+**Solución permanente:** en Windows, *Editar las variables de entorno del sistema → Variables de entorno*. Creá o corregí `JAVA_HOME` con la ruta del JDK 21 y abrí una terminal nueva. También se puede reinstalar Temurin 21 marcando la opción **"Set JAVA_HOME variable"**.
+
+`ejecutar.bat` no depende de este paso: busca Java 21 por su cuenta para ejecutar el JAR. `JAVA_HOME` solo hace falta para compilar o correr los tests con `mvnw.cmd`.

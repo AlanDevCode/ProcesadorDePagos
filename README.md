@@ -41,7 +41,7 @@ El proceso arranca, procesa el archivo y devuelve un código de salida (0, 5, 6,
 
 ## Requisitos
 
-- **JDK 21.** Por ejemplo Eclipse Temurin 21.
+- **JDK 21.** Por ejemplo Eclipse Temurin 21. Si `mvnw.cmd` responde *"The JAVA_HOME environment variable is not defined correctly"*, ver [GUIA_EJECUCION.md](GUIA_EJECUCION.md), sección 13.1.
 - **Internet en la primera compilación,** para que el wrapper descargue Maven y las dependencias.
 - **No hace falta instalar Maven ni una base de datos.**
 
